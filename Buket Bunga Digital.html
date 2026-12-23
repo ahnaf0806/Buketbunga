@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buket Bunga Digital</title>
+<meta name="claude:search" content="Buket 3D dari ribuan titik berisi lili merah muda, mawar, kertas pembungkus, pita, dan kupu-kupu di latar hitam. Bisa diputar dan di-zoom. Bunga digital yang tidak pernah layu.">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f4d5de;--dim:#8d7b82}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none}
+pre{position:fixed;left:16px;right:16px;bottom:calc(48px + env(safe-area-inset-bottom,0px));height:11vh;overflow:hidden;margin:0;font:10px/1.4 monospace;color:var(--dim);white-space:pre-wrap;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end}
+button{position:fixed;right:16px;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--ink);border:1px solid var(--dim);border-radius:20px;padding:6px 14px}
+p{position:fixed;left:16px;bottom:env(safe-area-inset-bottom,0px);color:var(--dim)}
+</style></head><body>
+<pre id="code"></pre><p>Geser untuk memutar, cubit atau scroll untuk zoom</p><button id="again">Rangkai ulang</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script id="src">
+const V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=Math.random, PI=Math.PI;
+const mix=(a,b,t)=>a.map((c,i)=>c+(b[i]-c)*Math.min(1,Math.max(0,t)));
+const LIGHT=V(.3,.6,.75).normalize();
+let P=[],C=[],S=[],D=[];
+function dot(p,c,delay){
+  P.push(p.x,p.y,p.z); C.push(c[0]/255,c[1]/255,c[2]/255);
+  S.push((rnd()-.5)*16,(rnd()-.5)*16,(rnd()-.5)*10); D.push(delay+rnd()*.5);
+}
+// permukaan parametrik f(u,v) menjadi titik-titik berbayang
+function surface(f,nu,nv,color,delay){
+  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+    const u=i/nu, v=j/nv*2-1, p=f(u,v);
+    const n=f(u+.01,v).sub(p).cross(f(u,v+.01).sub(p)).normalize();
+    const s=.55+.5*Math.abs(n.dot(LIGHT));
+    dot(p,color(u,v).map(c=>c*s),delay);
+  }
+}
+function frame(axis){
+  const a=V(0,1,0).cross(axis); if(a.length()<.01)a.set(1,0,0); a.normalize();
+  const b=axis.clone().cross(a);
+  return (o,r,t,h)=>o.clone().addScaledVector(a,r*Math.cos(t)).addScaledVector(b,r*Math.sin(t)).addScaledVector(axis,h);
+}
+function lily(o,axis){
+  const at=frame(axis), spin=rnd()*6;
+  for(let k=0;k<6;k++){
+    const t0=spin+k*PI/3, W=k%2?.27:.2, lift=k%2?0:.05;
+    surface((u,v)=>{
+      const w=W*Math.pow(Math.sin(PI*Math.min(.98,u*.9+.04)),.8), r=u*.9;
+      return at(o,r,t0+v*w/(r+.12),lift+.55*u-.5*u*u*u+.09*v*v*u);
+    },34,16,(u,v)=>{
+      let c=mix([205,35,105],[252,215,228],Math.abs(v)*1.1+u*u*.6-.25);
+      if(u<.22)c=mix([185,200,90],c,u/.22);
+      if(Math.abs(v)<.1&&u<.7)c=[150,20,75];
+      if(u<.65&&Math.abs(v)<.7&&rnd()<.07)c=[105,8,55];
+      return c;
+    },2);
+  }
+  for(let k=0;k<6;k++){
+    const t=spin+k*PI/3+.5;
+    for(let i=0;i<30;i++)dot(at(o,.35*i/30,t,.6*Math.sin(i/30*1.6)),[215,225,170],2.6);
+    for(let i=0;i<22;i++)dot(at(o,.34+rnd()*.06,t+(rnd()-.5)*.35,.6+rnd()*.04),[190,80,25],2.8);
+  }
+}
+function rose(o,axis,tone){
+  const at=frame(axis), N=17;
+  for(let k=0;k<N;k++){
+    const q=k/(N-1), reach=.48*(.35+.8*q), lean=(5+70*q*q)*PI/180;
+    surface((u,v)=>{
+      const curl=.12*q*Math.pow(u,5), edge=1-.25*Math.pow(Math.abs(v),2.6);
+      const r=.04+reach*u*edge*Math.sin(lean)+curl;
+      return at(o,r,k*2.39996+v*(1.25-.4*q),reach*u*edge*Math.cos(lean)*1.2-curl*.6+.18*(1-q));
+    },13,18,(u,v)=>mix(tone[0],tone[1],u*u*.9+q*.2),1.6);
+  }
+}
+// kertas pembungkus, rok bawah, pita
+function paper(y0,y1,r0,r1,folds,delay){
+  surface((u,v)=>{
+    const t=v*PI, r=(r0+(r1-r0)*u)*(1+.07*u*Math.sin(folds*t));
+    return V(r*Math.sin(t),y0+(y1-y0)*u+.18*u*u*u*Math.sin(5*t),r*Math.cos(t));
+  },130,330,(u,v)=>u>.97?[255,228,235]:mix([168,82,112],[232,156,180],.5+.5*Math.sin(folds*v*PI)),delay);
+}
+paper(-2.9,.25,.24,1.95,11,.3);
+paper(-2.9,-3.65,.25,.72,14,.6);
+const white=(u,v)=>Math.abs(v)>.8?[255,255,255]:[232,218,222];
+for(const s of [-1,1]){
+  surface((u,v)=>{const t=u*PI*2;return V(s*.36*(1-Math.cos(t)),-2.85+.2*Math.sin(t)+v*.1*Math.sin(u*PI),.34+.1*Math.sin(u*PI))},80,12,white,3);
+  surface((u,v)=>V(s*(.06+.45*u)+v*.09,-2.9-.8*u,.34+.4*u),60,12,white,3.1);
+}
+surface((u,v)=>{const t=v*PI,r=.29;return V(r*Math.sin(t),-3+u*.25,r*Math.cos(t))},18,90,white,3);
+// kubah bunga (spiral sudut emas) dan daun
+const C0=V(0,.15,0), tones=[[[105,30,55],[214,112,135]],[[140,105,75],[232,208,170]],[[130,55,70],[222,150,150]]];
+for(let i=0;i<34;i++){
+  const y=1-(i+.5)/34*.95, r=Math.sqrt(1-y*y), t=i*2.39996;
+  const n=V(r*Math.cos(t),y,r*Math.sin(t)), p=C0.clone().add(V(n.x*1.65,n.y*1.45,n.z*1.65));
+  const axis=n.clone().add(V(0,.25,0)).normalize();
+  i%5<2?lily(p.addScaledVector(n,.12),axis):rose(p,axis,tones[i%3]);
+}
+for(let i=0;i<14000;i++){
+  const n=V(rnd()-.5,rnd()*.5,rnd()-.5).normalize(), k=.8+rnd()*.6;
+  dot(C0.clone().addScaledVector(n,k*1.15),[25+rnd()*30,55+rnd()*45,30],1.2);
+}
+const renderer=new THREE.WebGLRenderer(); document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(36,1,.1,100);
+const uni={t:{value:0},px:{value:1}};
+function cloud(){
+  const g=new THREE.BufferGeometry();
+  [['position',P,3],['color',C,3],['from',S,3],['delay',D,1]].forEach(a=>g.setAttribute(a[0],new THREE.Float32BufferAttribute(a[1],a[2])));
+  P=[];C=[];S=[];D=[];
+  const m=new THREE.Points(g,new THREE.ShaderMaterial({uniforms:uni,vertexColors:true,
+    vertexShader:`attribute vec3 from;attribute float delay;uniform float t,px;varying vec3 c;
+    void main(){float k=clamp((t-delay)/1.8,0.,1.);k=1.-pow(1.-k,3.);c=color*(.35+.65*k);
+    vec4 m=modelViewMatrix*vec4(mix(from,position,k),1.);gl_Position=projectionMatrix*m;gl_PointSize=px*.04/-m.z;}`,
+    fragmentShader:`varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}`}));
+  m.frustumCulled=false; return m;
+}
+const bouquet=cloud(); scene.add(bouquet);
+const butterfly=new THREE.Group(), wings=[];
+for(const s of [-1,1]){
+  for(const [dy,len,a] of [[.12,.55,.5],[-.12,.38,-.6]])
+    surface((u,v)=>{const w=v*.55*Math.sin(PI*Math.min(.95,u*.85+.05));return V(s*u*len*Math.cos(a+w),dy*u+u*len*Math.sin(a+w),0)},36,28,
+      (u,v)=>u>.85||Math.abs(v)>.85?[10,15,45]:mix([20,80,200],[130,225,255],1-u),0);
+  const w=cloud(); wings.push(w); butterfly.add(w);
+}
+scene.add(butterfly);
+let zoom=1, rot=0, tilt=.22, start=performance.now();
+function resize(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+  cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix();
+  uni.px.value=renderer.domElement.height/(2*Math.tan(18*PI/180));
+}
+addEventListener('resize',resize); resize();
+const el=renderer.domElement, ptr=new Map();
+const setZoom=f=>zoom=Math.min(3.5,Math.max(.7,zoom*f));
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e)};
+el.onpointerup=el.onpointercancel=e=>ptr.delete(e.pointerId);
+el.onpointermove=e=>{
+  const old=ptr.get(e.pointerId); if(!old)return;
+  const other=[...ptr.values()].find(o=>o.pointerId!==e.pointerId);
+  if(other)setZoom(Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY)/(Math.hypot(old.clientX-other.clientX,old.clientY-other.clientY)||1));
+  else{rot+=(e.clientX-old.clientX)*.008;tilt=Math.min(1.2,Math.max(-.2,tilt+(e.clientY-old.clientY)*.005))}
+  ptr.set(e.pointerId,e);
+};
+el.addEventListener('wheel',e=>{e.preventDefault();setZoom(Math.exp(-e.deltaY*.001))},{passive:false});
+document.getElementById('again').onclick=()=>start=performance.now();
+const lines=document.getElementById('src').textContent.trim().split('\n'), box=document.getElementById('code');
+renderer.setAnimationLoop(now=>{
+  const t=(now-start)/1000; uni.t.value=t;
+  if(!ptr.size)rot+=.003;
+  const d=Math.max(13,8/cam.aspect)/zoom, look=V(0,-.55+(zoom-1)*.45,0);
+  cam.position.set(0,look.y+d*Math.sin(tilt),d*Math.cos(tilt)); cam.lookAt(look);
+  bouquet.rotation.y=rot;
+  butterfly.position.set(2*Math.sin(t*.6),2+.3*Math.sin(t*1.7),2*Math.cos(t*.6));
+  butterfly.rotation.set(-.5,t*.6,0);
+  wings.forEach((w,i)=>w.rotation.y=(i?1:-1)*(.5+.6*Math.sin(t*11)));
+  const n=Math.floor(t*9)%lines.length;
+  box.textContent=lines.slice(Math.max(0,n-10),n+1).join('\n');
+  renderer.render(scene,cam);
+});
+</script></body></html>
